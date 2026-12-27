@@ -1,0 +1,30 @@
+00 Test one screen.stl 3452 triangles, one closed oriented mesh, mm bounds [(0.0, 56.0), (0.0, 51.0), (0.0, 6.6)]
+01 Face.stl 15624 triangles, one closed oriented mesh, mm bounds [(-0.0, 212.0), (-0.0, 73.0), (0.0, 37.4)]
+02 Rear.stl 25180 triangles, one closed oriented mesh, mm bounds [(-0.0, 212.0), (-0.0, 73.0), (-0.0, 46.0)]
+Assembly.step 41 valid solids
+Case only.step 2 valid solids
+P1S - Fit test.3mf ['00 Test one screen.stl'] 6.20 g 1091 s, support off
+; HEADER_BLOCK_START
+; BambuStudio 02.09.02.65
+; model printing time: 11m 57s; total estimated time: 18m 11s
+; total layer number: 33
+; total filament length [mm] : 2045.63
+; total filament volume [cm^3] : 4920.32
+; total filament weight [g] : 6.20
+; filament_density: 1.26
+; filament_diameter: 1.75
+; max_z_height: 6.60
+; filament: 1
+; support_mater
+P1S - Housing.3mf ['01 Face.stl', '02 Rear.stl'] 229.28 g 19969 s, support off
+; HEADER_BLOCK_START
+; BambuStudio 02.09.02.65
+; model printing time: 5h 26m 34s; total estimated time: 5h 32m 49s
+; total layer number: 230
+; total filament length [mm] : 75652.85
+; total filament volume [cm^3] : 181966.43
+; total filament weight [g] : 229.28
+; model label id: 47,58
+; object max height: 37.40,46.00
+; filament_density: 1.26
+; filam

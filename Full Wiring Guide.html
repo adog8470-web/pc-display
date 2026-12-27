@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PC Display · Full wiring guide</title>
+<style>
+  :root { color-scheme:dark; background:#0b1823; color:#edf6f8; font:16px/1.45 "Segoe UI",system-ui,sans-serif; }
+  * { box-sizing:border-box; }
+  body { margin:0; }
+  main { width:min(100% - 32px,1220px); margin:24px auto; }
+  header { display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+  h1,h2,p { margin:0; }
+  h1 { font-size:24px; }
+  h2 { font-size:22px; }
+  .secondary { color:#b5cbd5; }
+  .panel { background:#102535; border:1px solid #274556; border-radius:12px; padding:15px 17px; }
+  .heading { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+  #count { color:#80e5d0; font-weight:650; }
+  #ends { margin:5px 0 3px; font-size:18px; font-weight:650; }
+  .caution { margin-top:9px; color:#ffd18e; }
+  nav { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:13px; }
+  button,select { background:#173446; color:inherit; border:1px solid #426272; border-radius:7px; padding:8px 12px; font:inherit; }
+  button { cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  #next { background:#80e5d0; color:#082b2c; border-color:#80e5d0; font-weight:650; }
+  [aria-pressed="true"] { border-color:#80e5d0; }
+  select { max-width:100%; }
+  .drawing { display:block; width:100%; margin-top:13px; background:#102535; border:1px solid #274556; border-radius:12px; }
+  svg text { font-family:"Segoe UI",system-ui,sans-serif; }
+  .legend { display:flex; flex-wrap:wrap; gap:6px 20px; color:#b5cbd5; font-size:14px; margin-top:10px; }
+  footer { margin-top:8px; color:#b5cbd5; font-size:14px; }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>PC Display · Full wiring guide</h1><span class="secondary">Uno R4 Minima · 63-column breadboard</span></header>
+  <section class="panel" aria-labelledby="title">
+    <div aria-live="polite">
+      <div class="heading"><span id="count"></span><h2 id="title"></h2></div>
+      <p id="ends"></p>
+      <p class="secondary" id="hint"></p>
+    </div>
+    <p class="caution"><strong>Keep USB and the HW‑131 off while wiring.</strong> Use nine 1 kΩ and eighteen 2 kΩ resistors. Set the HW‑131 output to 3.3 V and check the red rail against ground before connecting the displays.</p>
+    <nav aria-label="Wiring steps">
+      <button id="back" type="button">← Back</button>
+      <button id="next" type="button">Next →</button>
+      <select id="pick" aria-label="Choose wire"></select>
+      <button id="all" type="button" aria-pressed="false">All wires</button>
+      <button id="zoom" type="button" aria-pressed="false">Zoom in</button>
+    </nav>
+  </section>
+  <svg id="board" class="drawing" role="img" aria-labelledby="drawing-title" xmlns="http://www.w3.org/2000/svg"></svg>
+  <div class="legend"><span>Pink dots mark the current part’s ends.</span><span>Across trench · 2 kΩ</span><span>From signal strip to ground · 2 kΩ and 1 kΩ in series</span></div>
+  <footer>Rail numbers count from the left within each half. R6 is the sixth hole on the right half. The HW‑131 terminals are drawn schematically, so match the printed labels. Power the displays first and unplug the Uno before switching off display power.</footer>
+</main>
+<script>
+(() => {
+  const byId = id => document.getElementById(id);
+  const svg = byId("board");
+  const displays = ["CPU","GPU","RAM"];
+  const headerPins = ["VCC","GND","SCL","SDA","DC","CS","RST"];
+  const printedPin = {GND:"GND",SCK:"SCL",MOSI:"SDA",DC:"DC",CS:"CS",RST:"RST"};
+  const names = {GND:"Ground",SCK:"Clock",MOSI:"SPI data",DC:"Data / command",CS:"Chip select",RST:"Reset"};
+  const nets = [
+    ["GND", "GND", 5,  [0,1,2], "#657c9a"],
+    ["SCK", "D13", 10, [0,1,2], "#3477ec"],
+    ["MOSI","D11", 15, [0,1,2], "#00866e"],
+    ["DC",  "D9",  20, [0,1,2], "#a96a06"],
+    ["CS",  "D10", 25, [0],     "#773fb4"],
+    ["RST", "D8",  30, [0],     "#bd4470"],
+    ["CS",  "D7",  35, [1],     "#773fb4"],
+    ["RST", "D5",  40, [1],     "#bd4470"],
+    ["CS",  "D6",  45, [2],     "#773fb4"],
+    ["RST", "D4",  50, [2],     "#bd4470"],
+  ].map(([pin,uno,col,screens,color])=>({pin,uno,col,screens,color}));
+  const columns = 63;
+  const rows = "jihgfedcba";
+  const rawHeader = ["AREF","GND","D13","D12","D11","D10","D9","D8","","D7","D6","D5","D4","D3","D2","D1","D0"];
+  const hole = (col,row) => [97+(col-1)*16.4,209+rows.indexOf(row)*17+(rows.indexOf(row)>4?22:0)];
+  const unoPin = pin => [689-rawHeader.indexOf(pin)*19,119];
+  const centers = [257,610,963];
+  const headerX = (screen,index) => centers[screen]-75+index*25;
+  const lcdPin = (screen,pin) => [headerX(screen,headerPins.indexOf(printedPin[pin])),498];
+  const blue={color:"#4189d9"};
+  const red={color:"#dd4e60"};
+  const conductor=(net,title,from,to,start,end,hint,route)=>({net,title,from,to,start,end,hint,route});
+  const rail=(y,side,index)=>[96+(index-1+(side==="R"?25:0))*20.55,y];
+  const topRed=(index)=>rail(177,"R",index);
+  const bottomBlue=(side,index)=>rail(403,side,index);
+  const [gndNet,...signals]=nets;
+  const groundLead=conductor(blue,"Uno ground","Uno GND","Breadboard e5",unoPin(gndNet.uno),hole(5,"e"),
+    "Keep this jumper in e5. The three screens share this ground strip.");
+  groundLead.lane=141;
+  const railLead=conductor(blue,"Ground the blue rail","Breadboard a5","Lower blue L4",hole(5,"a"),bottomBlue("L",4),
+    "Use the fourth hole in the left half of the lower blue rail.",
+    ([x,y],[u,v])=>`M${x} ${y}V393H${u}V${v}`);
+  const bridge=conductor(blue,"Bridge the lower blue rail","Lower blue L25","Lower blue R1",bottomBlue("L",25),bottomBlue("R",1),
+    "Join the two halves so the resistor returns and power supply share ground.",
+    ([x,y],[u,v])=>`M${x} ${y}V414H${u}V${v}`);
+  const dividerReturns=[["L",8],["L",12],["L",16],["L",20],["L",24],["R",4],["R",8],["R",12],["R",16]];
+  const dividerSteps=signals.flatMap((net,index)=>{
+    const col=net.col;
+    const [side,returnHole]=dividerReturns[index];
+    const label=names[net.pin]+(net.screens.length===1?" · "+displays[net.screens[0]]:" · shared");
+    const input=conductor(net,label,"Uno "+net.uno,"Breadboard g"+col,unoPin(net.uno),hole(col,"g"),
+      "Move the breadboard end of the old direct jumper from e"+col+" to g"+col+". Leave the screen-side wire in place.");
+    input.lane=137+index*3;
+    const series=conductor(net,"2 kΩ resistor across trench","Breadboard f"+col,"Breadboard e"+col,hole(col,"f"),hole(col,"e"),
+      "Place the 2 kΩ resistor across the center trench. Rows f and g share the Uno side of this divider.");
+    series.resistor=2000;
+    const join=col+3;
+    const lower=conductor(net,"2 kΩ resistor toward ground","Breadboard a"+col,"Breadboard b"+join,hole(col,"a"),hole(join,"b"),
+      "Column "+join+" is a spare strip that joins the two ground-side resistors. Leave its other holes free.");
+    lower.resistor=2000;
+    const pullDown=conductor(net,"1 kΩ resistor to ground","Breadboard a"+join,"Lower blue "+side+returnHole,hole(join,"a"),bottomBlue(side,returnHole),
+      "The 1 kΩ and 2 kΩ resistors are now in series from the display signal to ground.");
+    pullDown.resistor=1000;
+    return [input,series,lower,pullDown];
+  });
+  const lowerSteps = displays.flatMap((display,screen)=>nets.filter(net=>net.screens.includes(screen)).map(net=>{
+    const row="dcb"[screen], isShared=net.screens.length===3;
+    const position = headerPins.indexOf(printedPin[net.pin]);
+    return {
+      net, start:[...hole(net.col,row)], end:lcdPin(screen,net.pin),
+      from:"Breadboard "+row+net.col, to:display+" screen · "+printedPin[net.pin],
+      title:display+" screen · "+names[net.pin],
+      hint:isShared?"This taps the same "+names[net.pin].toLowerCase()+" strip as the other screens.":display+" has its own "+names[net.pin].toLowerCase()+" wire from Uno "+net.uno+".",
+      lane:417+(screen*6+position-1)*3.8,
+      screen,
+    };
+  }));
+  const supplyGround=conductor(blue,"HW‑131 ground","HW‑131 GND","Lower blue R24",[1117,115],bottomBlue("R",24),
+    "Use a labeled GND output on the HW‑131. Jumper it to the same ground rail as the Uno.",
+    ([x,y],[u,v])=>`M${x} ${y}V131H1186V${v}H${u}`);
+  const supplyPower=conductor(red,"HW‑131 output","HW‑131 +3.3 V","Upper red R24",[1067,115],topRed(24),
+    "Jumper the labeled 3.3 V output to this rail. Verify the voltage with a meter. Keep the rail separate from the Uno power pins.",
+    ([x,y],[u,v])=>`M${x} ${y}V146H${u}V${v}`);
+  const powerSteps=displays.map((display,screen)=>{
+    const contact=[6,11,17][screen];
+    return conductor(red,display+" screen · power","Upper red R"+contact,display+" screen · VCC",
+      topRed(contact),[headerX(screen,0),498],"Connect this screen’s printed VCC pin to the upper red 3.3 V rail.",
+      ([x,y],[u,v])=>`M${x} ${y}V${151+screen*5}H${1170+screen*7}V${469+screen*6}H${u}V${v}`);
+  });
+  const steps=[groundLead,railLead,bridge,...dividerSteps,...lowerSteps,supplyGround,supplyPower,...powerSteps];
+  const xEsc=s=>String(s).replaceAll("&","&amp;").replaceAll("<","&lt;");
+  const text=(x,y,value,fill="#d9ebf1",size=13,anchor="middle")=>`<text x="${x}" y="${y}" fill="${fill}" font-size="${size}" text-anchor="${anchor}" font-weight="600">${xEsc(value)}</text>`;
+  const rect=(x,y,w,h,fill,r=0)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}"/>`;
+  const dot=(x,y,r,fill)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`;
+  const path=(data,color,width=2,opacity=1)=>`<path d="${data}" fill="none" stroke="${color}" stroke-width="${width}" opacity="${opacity}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  let art=rect(55,168,1111,239,"#f5f8f7",12);
+  art+=rect(71,280,1078,24,"#d8e3e6",5);
+  for(const [index,row] of Array.from(rows).entries()){
+    const [,y]=hole(1,row);
+    art+=text(74,y+4,row,"#344f5d",12)+text(1147,y+4,row,"#344f5d",12);
+    for(let col=1;col<=columns;col++) {
+      const [x]=hole(col,row);
+      art+=rect(x-2.15,y-2.15,4.3,4.3,"#8297a0",1);
+      if((col===1||col%5===0||col===63)&&(index===0||index===9)) art+=text(x,index===0?198:391,col,"#49616f",10);
+    }
+  }
+  for(const [y,color,mark] of [[177,"#c75860","+"],[187,"#477fc6","−"],[395,"#c75860","+"],[403,"#477fc6","−"]]){
+    art+=text(73,y+3,mark,color,10);
+    for(const side of ["L","R"]){
+      art+=path(`M${rail(y,side,1)[0]-4} ${y}H${rail(y,side,25)[0]+4}`,color,.9,.75);
+      for(let n=1;n<=25;n++) art+=dot(rail(y,side,n)[0],y,1.9,"#697e88");
+    }
+  }
+  art+=text(94,161,"Upper red rail","#ffd0d1",13,"start");
+  art+=text(1112,422,"Lower blue rail","#b9d7fa",13,"end");
+  for(const side of ["L","R"]) for(const n of [1,5,10,15,20,25]){
+    art+=text(rail(177,side,n)[0],171,side+n,"#d7e7f0",9);
+    art+=text(rail(403,side,n)[0],415,side+n,"#b9d7fa",9);
+  }
+  art+=rect(336,17,411,113,"#176d78",10)+rect(724,68,46,23,"#bccbd1",4)+rect(738,73,32,13,"#263744",2);
+  art+=rect(709,27,37,26,"#122632",3)+rect(552,54,43,36,"#163039",3);
+  art+=text(542,42,"UNO R4 MINIMA","#e4f4f6",16)+text(792,83,"USB-C","#beebeb",10);
+  art+=rect(377,107,320,16,"#172832",3)+rect(400,22,125,7,"#172832",2)+rect(616,22,88,7,"#172832",2);
+  for(const pin of rawHeader.filter(Boolean)) {
+    const [x,y]=unoPin(pin);
+    art+=rect(x-3,y-4,6,6,"#b8cacc",1);
+    if(nets.some(item=>item.uno===pin)) art+=text(x,104,pin,"#e4f4f6",9);
+  }
+  art+=rect(1005,50,155,70,"#243b4c",8);
+  art+=text(1082,74,"HW‑131","#eff8fa",13);
+  art+=text(1082,91,"Set and verify 3.3 V","#b5cbd5",11);
+  art+=text(1067,109,"+3.3 V","#ffadad",10)+text(1117,109,"GND","#b9d7fa",10);
+  art+=dot(1067,115,3.4,red.color)+dot(1117,115,3.4,blue.color);
+  for(const [screen,x] of centers.entries()){
+    art+=dot(x,565,53,"#153f54")+dot(x,565,47,"#122430");
+    art+=text(x,572,displays[screen],"#8ff4de",22);
+    art+=rect(x-95,493,190,20,"#1b3643",4);
+    for(const [index,pin] of headerPins.entries()){
+      const pinX=headerX(screen,index);
+      const color=pin==="VCC"?"#ffd18e":"#edf7f8";
+      art+=dot(pinX,498,3,color);
+      art+=text(pinX,510,pin,color,9);
+    }
+  }
+  const picker=byId("pick");
+  steps.forEach((step,index)=>{
+    const option=document.createElement("option");
+    option.value=index;
+    option.textContent=(index+1)+" · "+step.from+" → "+step.to;
+    picker.append(option);
+  });
+  let current=0, all=true, zoom=false;
+  try {
+    const previous=localStorage.getItem("pc-display-full-wiring-2k-step");
+    if(previous!==null && steps[Number(previous)]) {
+      current=Number(previous);
+      all=false;
+    }
+  } catch {}
+  function drawnResistor(step,opacity) {
+    const [x1,y1]=step.start,[x2,y2]=step.end;
+    const x=(x1+x2)/2,y=(y1+y2)/2;
+    const angle=Math.atan2(y2-y1,x2-x1)*180/Math.PI;
+    const firstBand=step.resistor===1000?"#784628":"#b84336";
+    const secondBand=step.resistor===1000?"#281f19":"#b84336";
+    return `<g opacity="${opacity}">${path(`M${x1} ${y1}L${x2} ${y2}`,"#765932",2)}
+      <g transform="translate(${x} ${y}) rotate(${angle})">
+        ${rect(-9,-4.5,18,9,"#ecc28b",3)}
+        ${rect(-5.5,-4.3,2,8.6,firstBand)}${rect(-2,-4.3,2,8.6,secondBand)}
+        ${rect(1.5,-4.3,2,8.6,"#b84336")}${rect(6,-4.3,1.5,8.6,"#c19028")}
+      </g></g>`;
+  }
+  function paintedWire(step,active){
+    const [x1,y1]=step.start,[x2,y2]=step.end;
+    const jacket=active?"#ffb543":step.net.color;
+    const offset=[-6,6,-4][step.screen];
+    const opacity=active||all?1:0.30;
+    let wire;
+    if(step.resistor){
+      wire=drawnResistor(step,opacity);
+    } else {
+      const route=step.route?step.route(step.start,step.end):step.screen===undefined
+        ? `M${x1} ${y1}V${step.lane}H${x2+6}V${y2-4}L${x2} ${y2}`
+        : `M${x1} ${y1}l${offset} 4V${step.lane}H${x2}V${y2}`;
+      wire=path(route,jacket,active?4:2.2,opacity);
+    }
+    if(!active) return wire;
+    return wire+dot(x1,y1,5.8,"#f05b8d")+dot(x2,y2,5.8,"#f05b8d");
+  }
+  function show(){
+    const step=steps[current];
+    byId("count").textContent=all?"Overview":`Step ${current+1} of ${steps.length}`;
+    byId("title").textContent=all?"Complete circuit":step.title;
+    byId("ends").textContent=all?"Uno R4, nine resistor dividers, three screens, and supply":step.from+" → "+step.to;
+    byId("hint").textContent=all?"Choose a step or select Step-by-step to highlight one part at a time.":step.hint;
+    byId("back").disabled=current===0;
+    byId("next").disabled=current===steps.length-1;
+    byId("all").setAttribute("aria-pressed",all);
+    byId("all").textContent=all?"Step-by-step":"All wires";
+    byId("zoom").setAttribute("aria-pressed",zoom&&!all);
+    byId("zoom").disabled=all;
+    byId("zoom").textContent=zoom&&!all?"Whole board":"Zoom in";
+    picker.value=current;
+    let visible=art;
+    for(let i=0;i<(all?steps.length:current);i++) visible+=paintedWire(steps[i],false);
+    if(!all) visible+=paintedWire(step,true);
+    svg.innerHTML='<title id="drawing-title">'+xEsc(all?"Complete wiring diagram":step.from+" to "+step.to)+'</title>'+visible;
+    if(zoom&&!all&&step.net!==red&&step!==supplyGround){
+      const [x1,y1]=step.start,[x2,y2]=step.end;
+      const x=Math.max(0,Math.min(x1,x2)-100);
+      const w=Math.min(1220-x,Math.max(430,Math.abs(x2-x1)+200));
+      const y=Math.max(0,Math.min(y1,y2)-66);
+      const h=Math.min(631-y,Math.abs(y2-y1)+136);
+      svg.setAttribute("viewBox",`${x} ${y} ${w} ${h}`);
+    } else svg.setAttribute("viewBox","0 0 1220 631");
+    if(!all) try{localStorage.setItem("pc-display-full-wiring-2k-step",current);}catch{}
+  }
+  function navigate(index){
+    current=Math.min(steps.length-1,Math.max(0,index));
+    all=false;
+    show();
+  }
+  byId("next").onclick=()=>navigate(all?current:current+1);
+  byId("back").onclick=()=>navigate(current-1);
+  byId("all").onclick=()=>{all=!all;show();};
+  byId("zoom").onclick=()=>{zoom=!zoom;show();};
+  picker.onchange=()=>navigate(Number(picker.value));
+  document.addEventListener("keydown",event=>{
+    if(/^(SELECT|BUTTON)$/.test(event.target.tagName))return;
+    if(event.key==="ArrowLeft") navigate(current-1);
+    if(event.key==="ArrowRight") navigate(current+1);
+  });
+  show();
+})();
+</script>
+</body>
+</html>
